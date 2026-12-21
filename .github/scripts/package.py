@@ -115,6 +115,14 @@ def package(target: str) -> None:
         config = BuildConfig(target, release=True, root=ROOT, android_arch="both")
         shutil.copy2(config.artifact, destination / "SpaceRangersHD.apk")
         return
+    if target == "ios":
+        destination.mkdir(parents=True, exist_ok=True)
+        config = BuildConfig(target, release=True, root=ROOT)
+        ipa = config.work / "SpaceRangersHD-ios-arm64.ipa"
+        if not ipa.is_file():
+            raise FileNotFoundError(f"iOS IPA package is missing: {ipa}")
+        shutil.copy2(ipa, destination / "SpaceRangersHD-iOS-arm64.ipa")
+        return
     platforms = {"linux": "Linux-x86_64", "win64": "Windows-x86_64"}
     if target not in platforms:
         raise ValueError(f"Unsupported release target: {target}")

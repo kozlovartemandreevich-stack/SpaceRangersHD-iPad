@@ -4,7 +4,9 @@ import json
 import platform
 import plistlib
 import shutil
+import stat
 import subprocess
+import zipfile
 from pathlib import Path
 
 from build_support import (
@@ -79,37 +81,43 @@ def build_ios(config: BuildConfig, rebuild: bool) -> Path:
         rebuild=rebuild,
     )
     paszlib = build_paszlib(config.work, compiler, flags, rebuild)
-    launcher = config.work / "ios-main.o"
-    compile_native(
-        config.work,
-        [
-            "clang",
-            "-target",
-            triple,
-            "-isysroot",
-            sdk,
-            "-O2",
-            "-fobjc-arc",
-            f"-I{sdl_source(native) / 'include'}",
-            "-c",
-            ROOT / "platform/ios/main.m",
-            "-o",
-            launcher,
-        ],
-        rebuild,
-    )
+    ios_sources = sorted((ROOT / "platform/ios").glob("*.m"))
+    launcher_objects: list[Path] = []
+    for source in ios_sources:
+        obj = config.work / f"ios-{source.stem}.o"
+        compile_native(
+            config.work,
+            [
+                "clang",
+                "-target",
+                triple,
+                "-isysroot",
+                sdk,
+                "-O2",
+                "-fobjc-arc",
+                f"-I{sdl_source(native) / 'include'}",
+                f"-I{ROOT / 'platform/ios'}",
+                "-c",
+                source,
+                "-o",
+                obj,
+            ],
+            rebuild,
+        )
+        launcher_objects.append(obj)
     # FPC's Darwin main stub forwards argc/argv/envp and initializes its RTL.
     # UIKit starts first; the launcher prepares paths before entering this stub.
     libraries = [
         *graphics_libraries(config, native),
         native / "libSDL2.a",
         *sorted((prefix / "lib").glob("*.a")),
-        launcher,
+        *launcher_objects,
         compiler_runtime,
     ]
     frameworks = (
         "UIKit",
         "Foundation",
+        "UniformTypeIdentifiers",
         "CoreAudio",
         "AudioToolbox",
         "AVFoundation",
@@ -135,7 +143,7 @@ def build_ios(config: BuildConfig, rebuild: bool) -> Path:
             f"-FE{config.binary_directory}",
             f"-Fl{native}",
             f"-Fl{prefix / 'lib'}",
-            f'-k"{launcher}"',
+            *(f'-k"{obj}"' for obj in launcher_objects),
             "-k-ljpeg",
             "-k-lpng16",
             "-k-lz",
@@ -155,6 +163,8 @@ def build_ios(config: BuildConfig, rebuild: bool) -> Path:
     )
     verify_executable(executable, config.target, arch)
     package_ios(config, rebuild)
+    if config.target == "ios":
+        package_ipa(config)
     return config.artifact
 
 
@@ -202,6 +212,7 @@ def package_ios(config: BuildConfig, rebuild: bool = False) -> None:
         "UIApplicationSupportsIndirectInputEvents": True,
         "UIRequiresFullScreen": True,
         "UIStatusBarHidden": True,
+        "UIViewControllerBasedStatusBarAppearance": False,
         "UILaunchScreen": {},
         "UIApplicationSceneManifest": {
             "UIApplicationSupportsMultipleScenes": False,
@@ -215,6 +226,10 @@ def package_ios(config: BuildConfig, rebuild: bool = False) -> None:
             },
         },
         "UISupportedInterfaceOrientations": [
+            "UIInterfaceOrientationLandscapeLeft",
+            "UIInterfaceOrientationLandscapeRight",
+        ],
+        "UISupportedInterfaceOrientations~ipad": [
             "UIInterfaceOrientationLandscapeLeft",
             "UIInterfaceOrientationLandscapeRight",
         ],
@@ -245,6 +260,26 @@ def package_ios(config: BuildConfig, rebuild: bool = False) -> None:
                 run_step(
                     config.work, "sign", ["codesign", "--force", "--sign", "-", config.artifact]
                 )
+
+
+def package_ipa(config: BuildConfig) -> Path:
+    """Package an unsigned .app bundle into an installable .ipa (Payload/SpaceRangersHD.app)."""
+    app_dir = config.artifact
+    ipa_path = config.work / "SpaceRangersHD-ios-arm64.ipa"
+    with zipfile.ZipFile(ipa_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(app_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(app_dir.parent).as_posix()
+            arcname = f"Payload/{rel}"
+            info = zipfile.ZipInfo.from_file(path, arcname)
+            mode = path.stat().st_mode
+            if path == app_dir / "Rangers":
+                mode |= stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+            info.external_attr = (mode & 0xFFFF) << 16
+            archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+    print(f"Packaged unsigned iOS/iPadOS IPA: {ipa_path}", flush=True)
+    return ipa_path
 
 
 def verify_executable(executable: Path, target: str, arch: str) -> None:

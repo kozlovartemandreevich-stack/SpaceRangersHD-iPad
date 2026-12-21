@@ -1182,7 +1182,7 @@ var
   Point: TPoint;
   Phase: TTouchPhase;
   Presentation: TGamePresentation;
-{$IFDEF ANDROID}
+{$IF Defined(ANDROID) or Defined(SRHD_IOS)}
   InputRect: TSDL_Rect;
 {$ENDIF}
 
@@ -1265,11 +1265,12 @@ begin
       Break;
     // JNI overlay messages are queued by the native Android launcher. Check
     // their codes before our registered event (which may equal SDL_USEREVENT).
-{$IFDEF ANDROID}
+{$IF Defined(ANDROID) or Defined(SRHD_IOS)}
     if (Event.Kind = SDL_USEREVENT) and (Event.User.Code = $53524B42) then
     begin
       if AppInBackground or (GameSDLWindow = nil) then
         Continue;
+  {$IFDEF ANDROID}
       if AndroidKeyboardSession and (SDL_IsTextInputActive <> 0) then
       begin
         // Use the same editor cleanup and hardware-input recovery as Back.
@@ -1285,6 +1286,22 @@ begin
       SDL_SetHint('SDL_ENABLE_SCREEN_KEYBOARD', '1');
       SDL_StartTextInput;
       AndroidKeyboardSession := True;
+  {$ELSE}
+      if SDL_IsTextInputActive <> 0 then
+      begin
+        SDL_StopTextInput;
+        SDL_EventState(SDL_TEXTINPUT, SDL_ENABLE);
+        SDL_EventState(SDL_TEXTEDITING, SDL_ENABLE);
+      end
+      else
+      begin
+        InputRect := Default(TSDL_Rect);
+        InputRect.W := 400;
+        InputRect.H := 40;
+        SDL_SetTextInputRect(@InputRect);
+        SDL_StartTextInput;
+      end;
+  {$ENDIF}
       Continue;
     end;
 {$ENDIF}

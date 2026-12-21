@@ -1,0 +1,96 @@
+name: Build iPad / iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/icons/ios/**'
+      - 'source/**'
+      - 'platform/GameWindow.pas'
+      - 'platform/GameTouch.pas'
+      - 'platform/GameSystem.pas'
+      - 'platform/ios/**'
+      - 'native/**'
+      - 'tools/build.py'
+      - 'tools/build_support.py'
+      - 'tools/compiler.py'
+      - 'tools/pascal.py'
+      - 'tools/ios.py'
+      - 'tools/targets.py'
+      - '.github/workflows/ios.yml'
+      - '.github/scripts/package.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-ipa:
+    name: iOS / iPadOS (arm64 IPA)
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        run: |
+          brew update
+          brew install fpc cmake ninja
+
+      - name: Verify Xcode and iOS SDK
+        run: |
+          xcode-select -p
+          xcrun --sdk iphoneos --show-sdk-path
+          fpc -iV
+
+      - name: Test build tooling
+        run: python3 -m unittest discover -s tests
+
+      - name: Cache FPC iOS compiler and native dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            .local/fpc
+            .local/downloads
+            .local/ios-aarch64/release/dependencies
+            .local/ios-aarch64/release/native
+          key: ios-arm64-v1-${{ runner.os }}-${{ hashFiles('tools/compiler.py', 'tools/ios.py', 'tools/build_support.py', 'native/**') }}
+          restore-keys: |
+            ios-arm64-v1-${{ runner.os }}-
+
+      - name: Build release iOS / iPadOS app and IPA
+        run: python3 tools/build.py --target=ios --release
+
+      - name: Package IPA artifact
+        run: python3 .github/scripts/package.py ios
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpaceRangersHD-iOS-arm64-IPA
+          path: build/release/SpaceRangersHD-iOS-arm64.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-ios-arm64
+          path: .local/**/*.log
+          include-hidden-files: true
+          retention-days: 7
