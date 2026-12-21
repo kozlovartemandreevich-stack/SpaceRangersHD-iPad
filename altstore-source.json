@@ -1,0 +1,37 @@
+{
+  "name": "Space Rangers HD (iPad)",
+  "identifier": "io.github.kozlovartemandreevich.spacerangershd.source",
+  "subtitle": "Космические рейнджеры HD: Революция для iPad",
+  "description": "Неофициальный порт Space Rangers HD: A War Apart на Free Pascal + Metal с нативным тач-управлением, аркадным джойстиком и импортом файлов игры.",
+  "iconURL": "https://raw.githubusercontent.com/kozlovartemandreevich-stack/SpaceRangersHD-iPad/main/assets/icons/ios/Assets.xcassets/AppIcon.appiconset/Rangers.png",
+  "website": "https://github.com/kozlovartemandreevich-stack/SpaceRangersHD-iPad",
+  "sourceURL": "https://raw.githubusercontent.com/kozlovartemandreevich-stack/SpaceRangersHD-iPad/main/altstore-source.json",
+  "apps": [
+    {
+      "name": "Space Rangers HD",
+      "bundleIdentifier": "io.github.pakompom.spacerangershd",
+      "developerName": "pakompom / iPad edition",
+      "subtitle": "Космические рейнджеры HD для iPad и iPhone",
+      "localizedDescription": "Полноценный порт Space Rangers HD: A War Apart (Metal, 3D планетарные бои, текстовые квесты, аркады в чёрных дырах).\n\nВключает панель тач-управления (ПКМ, Осмотр, клавиатура, F2/F3, стрелки), экранный джойстик с мультитачем для аркадных боёв и встроенный импортёр папки с оригинальными файлами ПК-версии (DATA, CFG, INSTALL.TXT).",
+      "iconURL": "https://raw.githubusercontent.com/kozlovartemandreevich-stack/SpaceRangersHD-iPad/main/assets/icons/ios/Assets.xcassets/AppIcon.appiconset/Rangers.png",
+      "tintColor": "#1E5F8A",
+      "category": "games",
+      "versions": [
+        {
+          "version": "0.1",
+          "buildVersion": "1",
+          "date": "2026-12-21",
+          "localizedDescription": "Первый релиз для iPad: панель тач-управления, аркадный джойстик, нативный выбор папки игры, выбор языка Русский/English.",
+          "downloadURL": "https://github.com/kozlovartemandreevich-stack/SpaceRangersHD-iPad/releases/download/v0.1-ipad/SpaceRangersHD-iOS-arm64.ipa",
+          "size": 7359086,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
